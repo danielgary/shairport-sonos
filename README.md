@@ -18,12 +18,114 @@ See [current evidence](docs/STATUS.md) and [hardware tests](docs/HARDWARE-TESTS.
 
 ## Quick start with web setup
 
-For a prebuilt image, download `compose.yaml`, `INSTALL.txt` and `SHA256SUMS`
-from [GitHub Releases](https://github.com/danielgary/shairport-sonos/releases).
-On a native Linux Docker host, run `docker compose up -d` beside that file and
-open <http://127.0.0.1:8080>. Each release pins the exact AMD64/ARM64 image from
-`ghcr.io/danielgary/shairport-sonos`. See [publishing and installation](docs/PUBLISHING.md)
-for release tags, remote UI access and the one-time GHCR visibility setting.
+The examples below use the versioned AMD64/ARM64 image
+`ghcr.io/danielgary/shairport-sonos:v0.1.0`. For a digest-pinned installation,
+download `compose.yaml`, `INSTALL.txt` and `SHA256SUMS` from the corresponding
+[GitHub release](https://github.com/danielgary/shairport-sonos/releases).
+See [publishing and installation](docs/PUBLISHING.md) for release tags and the
+one-time GHCR public visibility setting.
+
+### Linux host: full LAN receiver
+
+Use native Linux Docker Engine with Compose on the same LAN as your AirPlay
+source and Sonos speakers. Save this as `compose.yaml` in a dedicated directory:
+
+```yaml
+name: shairport-sonos
+services:
+  bridge:
+    image: ghcr.io/danielgary/shairport-sonos:v0.1.0
+    command: [web, --state-dir, /var/lib/bridge, --listen, "${BRIDGE_UI_LISTEN:-127.0.0.1:8080}"]
+    environment:
+      BRIDGE_UI_LISTEN: "${BRIDGE_UI_LISTEN:-127.0.0.1:8080}"
+    network_mode: host
+    restart: unless-stopped
+    stop_grace_period: 60s
+    cap_drop: [ALL]
+    group_add: [avahi]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - bridge-web-state:/var/lib/bridge
+    tmpfs:
+      - /run/bridge:mode=0755
+      - /tmp:mode=1777
+    healthcheck:
+      test: [CMD, /usr/local/bin/bridge, web-status]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+volumes:
+  bridge-web-state:
+```
+
+Run beside that file:
+
+```sh
+docker compose pull
+docker compose up -d
+docker compose logs --tail=100 bridge
+```
+
+Open <http://127.0.0.1:8080> on the Docker host, select its LAN interface, discover
+rooms, select destinations and save. For a remote Docker host, run
+`ssh -N -L 8080:127.0.0.1:8080 USER@DOCKER_HOST` on your workstation, then open
+the same URL there. Select a room's destination in your source's AirPlay picker.
+Host networking supplies the LAN interface; this example needs no `ports` mapping.
+See [web setup](docs/WEB-UI.md) for port conflicts and source/speaker validation.
+
+### Windows Docker Desktop: web UI preview
+
+Docker Desktop must run Linux containers. Save this as `compose.yaml` in a
+separate directory. It forwards the web UI to Windows localhost port 18080:
+
+```yaml
+name: shairport-sonos
+services:
+  bridge:
+    image: ghcr.io/danielgary/shairport-sonos:v0.1.0
+    command: [web, --state-dir, /var/lib/bridge, --listen, "0.0.0.0:8080"]
+    environment:
+      BRIDGE_UI_LISTEN: "0.0.0.0:8080"
+    ports:
+      - "127.0.0.1:18080:8080"
+    restart: unless-stopped
+    stop_grace_period: 60s
+    cap_drop: [ALL]
+    group_add: [avahi]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - bridge-web-state:/var/lib/bridge
+    tmpfs:
+      - /run/bridge:mode=0755
+      - /tmp:mode=1777
+    healthcheck:
+      test: [CMD, /usr/local/bin/bridge, web-status]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+volumes:
+  bridge-web-state:
+```
+
+Run in PowerShell beside the file:
+
+```powershell
+docker compose pull
+docker compose up -d
+docker compose logs --tail=100 bridge
+```
+
+Open <http://127.0.0.1:18080>. The UI has no login. On the tested Windows host,
+the Docker Desktop preview loaded the UI but did not discover Sonos rooms.
+This port mapping does not provide LAN multicast or AirPlay reception. For the
+Windows LAN audio path, use the mirrored-WSL launcher below.
+
+For either Compose example, stop with `docker compose down`. Preserve the named
+state volume to keep room selections and receiver identities; do not add `-v`.
+
+### Windows LAN receiver with VS Code
 
 On Windows, choose **Windows: Sonos web UI (LAN)** in VS Code Run and Debug and
 press **F5**. Use Windows 11, mirrored WSL 2, Docker Desktop running Linux
@@ -34,14 +136,14 @@ Select your LAN interface, discover rooms, select destinations and apply. Room s
 identities persist in `.windows/web-state`. Stop debugging to stop the runtime.
 See [Windows web setup](docs/WINDOWS.md#web-setup-on-the-lan) for exact commands.
 
-**Docker: Sonos web UI (Desktop preview)** is a UI preview. It opens
-<http://127.0.0.1:18080> without a login, using `compose.vscode.yaml` to publish
-the UI port. On the tested Windows host, the preview could load the UI but did
-not discover Sonos devices. Publishing the UI does not establish LAN multicast
-or AirPlay reception. The preview's Compose volume is separate from Windows web
-state. The Windows LAN launcher stops that preview to free its UI port and
-imports its saved room configuration on first use when no Windows web
-configuration exists.
+The **Docker: Sonos web UI (Desktop preview)** VS Code entry also previews the UI.
+Its Compose volume is separate from Windows web state. The Windows LAN launcher
+stops that workspace-managed preview to free the UI port and imports its saved
+room configuration on first use when no Windows web configuration exists.
+Stop a separately launched Compose example yourself before using the Windows LAN
+launcher, since both use localhost port 18080.
+
+### Build the web receiver from source
 
 On a native Linux Docker Engine host on the same LAN as your source and Sonos:
 
