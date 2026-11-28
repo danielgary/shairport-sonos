@@ -97,8 +97,19 @@ runs the Linux runtime in mirrored WSL. See the
 
 ## Validation status
 
-The workflow has not yet been executed against a public GitHub repository or
-GHCR in this workspace. A successful local build or workflow validation is not
-evidence of a successful registry push, anonymous pull or GitHub release.
-Record that first real publication and the hardware qualification separately in
-[STATUS.md](STATUS.md) and [HARDWARE-TESTS.md](HARDWARE-TESTS.md).
+On 2026-11-28, the workflow published
+[v0.1.1](https://github.com/danielgary/shairport-sonos/releases/tag/v0.1.1) to
+the public repository and GHCR after native AMD64 and ARM64 verification and
+image smoke tests. Downloaded release assets passed checksum and Compose
+validation, including equality with the live registry manifest digest. The owner
+set the package to Public and anonymous AMD64 and ARM64 pulls succeeded. The
+pulled AMD64 image passed its web startup/restart/shutdown smoke test. This is
+packaging evidence, not audible hardware qualification.
+
+The earlier v0.1.0 attempt pushed its images but failed during digest extraction,
+before creating a GitHub release. The correction hashes the exact bytes from
+`buildx imagetools inspect --raw`; the pinned Buildx version's `.Manifest` format
+shortcut prints a human-readable table. The correction was checked against an
+actual registry digest before v0.1.1 completed. See [STATUS.md](STATUS.md) and
+[HARDWARE-TESTS.md](HARDWARE-TESTS.md) for the separate implementation and hardware
+evidence.

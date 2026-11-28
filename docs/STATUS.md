@@ -9,8 +9,22 @@ Release automation added for the public project name `shairport-sonos` at
 `danielgary/shairport-sonos`. Branches/PRs and release tags share native AMD64/ARM64
 verification. Version tags publish tested architecture images to GHCR, combine
 their manifest, and attach digest-pinned Compose/install/checksum files to a
-GitHub release. Public repository upload and the first hosted run are being
-validated; no successful registry publication is claimed yet.
+GitHub release. The repository is public and MIT licensed. The first attempt,
+v0.1.0, pushed its images but failed extracting the manifest digest; the corrected
+v0.1.1 workflow completed publication with native tests and image smoke tests on
+both architectures. The owner made GHCR public; anonymous pulls of both v0.1.1
+architectures succeeded. Downloaded release files passed checksum and Compose
+validation, and the Compose digest matched the live registry manifest. The pulled
+AMD64 image also passed web startup/restart/shutdown smoke checks. README has
+validated Linux LAN and Windows Docker Desktop UI-preview Compose examples.
+Publication does not establish new audible hardware support.
+
+A separate branch CI run exposed an intermittent initial RTSP probe reset.
+The web integration harness now gives newly started receivers up to five seconds
+to answer OPTIONS, retrying only transport errors. Bad protocol responses and
+unaffected receivers still fail immediately. Focused reset/deadline/cancellation
+tests and three consecutive real two-receiver lifecycle runs passed. This changes
+test readiness checks, not the published v0.1.1 receiver implementation.
 
 - Milestone 0 implemented: pinned dependencies, Docker, CLI, strict YAML,
   persistent identity, receiver supervision, bounded encoding and local tests.

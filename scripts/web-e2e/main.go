@@ -138,7 +138,7 @@ func run(ctx context.Context, executable, iface string) (result error) {
 		return err
 	}
 	for _, port := range []int{5000, 5001} {
-		if err = options(ctx, address, port); err != nil {
+		if err = waitOptions(ctx, address, port); err != nil {
 			return err
 		}
 	}
@@ -188,7 +188,7 @@ func run(ctx context.Context, executable, iface string) (result error) {
 	if err = closed(address, 5000); err != nil {
 		return err
 	}
-	if err = options(ctx, address, 5001); err != nil {
+	if err = waitOptions(ctx, address, 5001); err != nil {
 		return err
 	}
 	// Reenable the retained identity and prove it returns on the original port.
@@ -199,10 +199,11 @@ func run(ctx context.Context, executable, iface string) (result error) {
 	if err = ready(ctx, true); err != nil {
 		return err
 	}
-	for _, port := range []int{5000, 5001} {
-		if err = options(ctx, address, port); err != nil {
-			return err
-		}
+	if err = waitOptions(ctx, address, 5000); err != nil {
+		return err
+	}
+	if err = options(ctx, address, 5001); err != nil {
+		return err
 	}
 	after, err := readIdentities(state)
 	if err != nil {
@@ -326,7 +327,13 @@ func options(ctx context.Context, address string, port int) error {
 		return err
 	}
 	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
+	stopCancel := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stopCancel()
+	deadline := time.Now().Add(2 * time.Second)
+	if parentDeadline, ok := ctx.Deadline(); ok && parentDeadline.Before(deadline) {
+		deadline = parentDeadline
+	}
+	_ = conn.SetDeadline(deadline)
 	if _, err = fmt.Fprint(conn, "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\n\r\n"); err != nil {
 		return err
 	}
@@ -339,6 +346,30 @@ func options(ctx context.Context, address string, port int) error {
 	}
 	return nil
 }
+
+// The supervisor's initial TCP accept probe can precede RTSP readiness. Retry
+// only transport failures for newly started receivers; an invalid RTSP response
+// remains a failure, and probes of established/unaffected receivers stay strict.
+func waitOptions(parent context.Context, address string, port int) error {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	defer cancel()
+	for {
+		err := options(ctx, address, port)
+		if err == nil {
+			return nil
+		}
+		var networkError *net.OpError
+		if !errors.As(err, &networkError) && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("receiver port%d RTSP readiness: %w (last check: %v)", port, ctx.Err(), err)
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
 func closed(address string, port int) error {
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort(address, fmt.Sprint(port)), 200*time.Millisecond)
 	if err == nil {
