@@ -25,6 +25,10 @@ to answer OPTIONS, retrying only transport errors. Bad protocol responses and
 unaffected receivers still fail immediately. Focused reset/deadline/cancellation
 tests and three consecutive real two-receiver lifecycle runs passed. This changes
 test readiness checks, not the published v0.1.1 receiver implementation.
+The subsequent [branch CI run](https://github.com/danielgary/shairport-sonos/actions/runs/46177122876)
+passed on native AMD64 and ARM64, including the corrected lifecycle checks.
+The [v0.1.1 release run](https://github.com/danielgary/shairport-sonos/actions/runs/46176298406)
+also completed successfully through image and GitHub release publication.
 
 - Milestone 0 implemented: pinned dependencies, Docker, CLI, strict YAML,
   persistent identity, receiver supervision, bounded encoding and local tests.
