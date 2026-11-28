@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { metadata, verifyManifest, writeAssets, publishRelease } = require('./release.cjs');
+const { metadata, verifyManifest, manifestDigest, writeAssets, publishRelease } = require('./release.cjs');
 const env = { GITHUB_REPOSITORY: 'ExampleOwner/other-repo', GITHUB_REF_TYPE: 'tag', GITHUB_REF_NAME: 'v0.1.0', GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '2' };
 
 test('image naming and staging tags isolate workflow attempts', () => {
@@ -41,6 +41,15 @@ test('installation files have exact digest, bounded scope and valid checksums', 
     }
     assert.throws(() => writeAssets(image, 'latest', 'v0.1.0', dir));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('manifest digest preserves exact registry bytes and is a single env-safe value', () => {
+  const bytes = Buffer.from('{"manifests":[{"platform":{"os":"linux","architecture":"amd64"}},{"platform":{"os":"linux","architecture":"arm64"}}]}');
+  const digest = manifestDigest(bytes);
+  assert.match(digest, /^sha256:[a-f0-9]{64}$/);
+  assert.notEqual(digest, manifestDigest(Buffer.concat([bytes, Buffer.from('\n')])));
+  assert.throws(() => manifestDigest(Buffer.from('Name: example\nMediaType: example')));
+  assert.throws(() => manifestDigest(Buffer.from('{"manifests":[]}')));
 });
 
 test('published releases cannot be overwritten', async () => {

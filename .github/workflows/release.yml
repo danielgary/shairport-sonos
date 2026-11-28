@@ -122,15 +122,14 @@ jobs:
           docker buildx imagetools create --tag "$IMAGE:$VERSION" \
             "$IMAGE:$STAGING-amd64" "$IMAGE:$STAGING-arm64"
           docker buildx imagetools inspect "$IMAGE:$VERSION" --raw > manifest.json
-          digest="$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')"
-          echo "IMAGE_DIGEST=$digest" >> "$GITHUB_ENV"
       - name: Generate digest-pinned installation assets
         uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
         with:
           script: |
-            const { writeAssets, verifyManifest } = require('./scripts/release.cjs');
-            verifyManifest(JSON.parse(require('node:fs').readFileSync('manifest.json', 'utf8')));
-            writeAssets(process.env.IMAGE, process.env.IMAGE_DIGEST, process.env.VERSION);
+            const { writeAssets, manifestDigest } = require('./scripts/release.cjs');
+            const digest = manifestDigest(require('node:fs').readFileSync('manifest.json'));
+            core.exportVariable('IMAGE_DIGEST', digest);
+            writeAssets(process.env.IMAGE, digest, process.env.VERSION);
       - name: Validate the standalone Compose file
         run: docker compose -f dist/compose.yaml config --quiet
       - name: Publish GitHub release and installation files

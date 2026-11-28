@@ -35,6 +35,14 @@ function verifyManifest(manifest) {
   }
 }
 
+function manifestDigest(bytes) {
+  verifyManifest(JSON.parse(bytes.toString('utf8')));
+  // Buildx v0.26.1 --raw preserves registry bytes without adding a newline.
+  // Hash these exact bytes, not a parsed/re-serialized representation. Its
+  // .Manifest format shortcut prints a table rather than an isolated digest.
+  return `sha256:${crypto.createHash('sha256').update(bytes).digest('hex')}`;
+}
+
 function writeAssets(image, digest, version, directory = 'dist') {
   if (!/^ghcr\.io\/[a-z0-9-]+\/shairport-sonos$/.test(image) ||
       !/^sha256:[a-f0-9]{64}$/.test(digest) || !validTag(version)) {
@@ -100,4 +108,4 @@ async function publishRelease({ github, context, core }, env = process.env) {
     .addRaw(`\n\nImage: ${m.image}:${m.tag}\n\nSet package visibility to Public on first publication.\n`).write();
 }
 
-module.exports = { metadata, validTag, verifyManifest, writeAssets, publishRelease };
+module.exports = { metadata, validTag, verifyManifest, manifestDigest, writeAssets, publishRelease };

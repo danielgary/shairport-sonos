@@ -19,7 +19,7 @@ See [current evidence](docs/STATUS.md) and [hardware tests](docs/HARDWARE-TESTS.
 ## Quick start with web setup
 
 The examples below use the versioned AMD64/ARM64 image
-`ghcr.io/danielgary/shairport-sonos:v0.1.0`. For a digest-pinned installation,
+`ghcr.io/danielgary/shairport-sonos:v0.1.1`. For a digest-pinned installation,
 download `compose.yaml`, `INSTALL.txt` and `SHA256SUMS` from the corresponding
 [GitHub release](https://github.com/danielgary/shairport-sonos/releases).
 See [publishing and installation](docs/PUBLISHING.md) for release tags and the
@@ -34,7 +34,7 @@ source and Sonos speakers. Save this as `compose.yaml` in a dedicated directory:
 name: shairport-sonos
 services:
   bridge:
-    image: ghcr.io/danielgary/shairport-sonos:v0.1.0
+    image: ghcr.io/danielgary/shairport-sonos:v0.1.1
     command: [web, --state-dir, /var/lib/bridge, --listen, "${BRIDGE_UI_LISTEN:-127.0.0.1:8080}"]
     environment:
       BRIDGE_UI_LISTEN: "${BRIDGE_UI_LISTEN:-127.0.0.1:8080}"
@@ -83,7 +83,7 @@ separate directory. It forwards the web UI to Windows localhost port 18080:
 name: shairport-sonos
 services:
   bridge:
-    image: ghcr.io/danielgary/shairport-sonos:v0.1.0
+    image: ghcr.io/danielgary/shairport-sonos:v0.1.1
     command: [web, --state-dir, /var/lib/bridge, --listen, "0.0.0.0:8080"]
     environment:
       BRIDGE_UI_LISTEN: "0.0.0.0:8080"
