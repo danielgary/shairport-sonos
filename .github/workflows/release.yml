@@ -1,0 +1,140 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+# Serialize a tag's reruns; never interrupt a partially published release.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  metadata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.metadata.outputs.image }}
+      tag: ${{ steps.metadata.outputs.tag }}
+      staging: ${{ steps.metadata.outputs.staging }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        id: metadata
+        with:
+          script: |
+            const { metadata } = require('./scripts/release.cjs');
+            const m = metadata(process.env);
+            try {
+              const { data } = await github.rest.repos.getReleaseByTag({ ...context.repo, tag: m.tag });
+              if (!data.draft) throw new Error('This version is already released. Push a new version tag.');
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
+            for (const [key, value] of Object.entries(m)) core.setOutput(key, value);
+
+  verify:
+    needs: metadata
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  build:
+    needs: [metadata, verify]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ${{ needs.metadata.outputs.image }}
+      VERSION: ${{ needs.metadata.outputs.tag }}
+      STAGING: ${{ needs.metadata.outputs.staging }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+        with:
+          version: v0.26.1
+          driver-opts: image=moby/buildkit:v0.23.2@sha256:ddd1ca44b21eda906e81ab14a3d467fa6c39cd73b9a39df1196210edcb8db59e
+      - name: Build the release image on its native architecture
+        run: |
+          docker buildx build --load --provenance=false --platform "linux/$ARCH" \
+            --label "org.opencontainers.image.title=shairport-sonos" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --tag "$IMAGE:$STAGING-$ARCH" .
+      - name: Smoke-test the exact image before pushing
+        run: |
+          docker run --rm --cap-drop ALL --group-add avahi \
+            --security-opt no-new-privileges:true --tmpfs /run/bridge --tmpfs /tmp \
+            -v "$PWD/deploy/web-smoke.sh:/web-smoke.sh:ro" --entrypoint sh \
+            "$IMAGE:$STAGING-$ARCH" /web-smoke.sh
+      - uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push this run's tested architecture image
+        run: docker push "$IMAGE:$STAGING-$ARCH"
+
+  publish:
+    needs: [metadata, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    env:
+      IMAGE: ${{ needs.metadata.outputs.image }}
+      VERSION: ${{ needs.metadata.outputs.tag }}
+      STAGING: ${{ needs.metadata.outputs.staging }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+        with:
+          version: v0.26.1
+          driver-opts: image=moby/buildkit:v0.23.2@sha256:ddd1ca44b21eda906e81ab14a3d467fa6c39cd73b9a39df1196210edcb8db59e
+      - uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish both tested architectures as one version
+        run: |
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" \
+            "$IMAGE:$STAGING-amd64" "$IMAGE:$STAGING-arm64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION" --raw > manifest.json
+          digest="$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')"
+          echo "IMAGE_DIGEST=$digest" >> "$GITHUB_ENV"
+      - name: Generate digest-pinned installation assets
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            const { writeAssets, verifyManifest } = require('./scripts/release.cjs');
+            verifyManifest(JSON.parse(require('node:fs').readFileSync('manifest.json', 'utf8')));
+            writeAssets(process.env.IMAGE, process.env.IMAGE_DIGEST, process.env.VERSION);
+      - name: Validate the standalone Compose file
+        run: docker compose -f dist/compose.yaml config --quiet
+      - name: Publish GitHub release and installation files
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            await require('./scripts/release.cjs').publishRelease({ github, context, core });

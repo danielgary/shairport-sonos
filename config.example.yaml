@@ -1,0 +1,30 @@
+# Copy to config.yaml. Use the native Linux host's interface and LAN address.
+receiver:
+  name: Sonos AirPlay Bridge
+  mode: classic
+  # Optional downstream latency compensation; -1.5..0.0. See docs/WINDOWS.md.
+  latency_offset_seconds: 0.0
+target:
+  uuid: RINCON_REPLACE_WITH_DISCOVERED_UUID
+  bootstrap_ip: ""
+  allow_existing_group: false
+network:
+  interface: eth0
+  lan_address: 192.168.1.10
+  audio_port: 8090
+  management: 127.0.0.1:8091
+audio:
+  flac_encoding: compressed # verbatim sends lossless FLAC at a predictable PCM-like byte rate
+  startup_seconds: 0.5
+  # Use 65536 for renderers that stall while probing a live FLAC header.
+  flac_header_padding_bytes: 8192
+  pcm_queue_seconds: 4
+  encoded_bytes: 4194304
+  stall_seconds: 10
+runtime:
+  state_dir: /var/lib/bridge
+  socket: /run/bridge/receiver.sock
+  ffmpeg: ffmpeg
+  supervise_receiver: true
+  recovery_seconds: 30
+  debug: false

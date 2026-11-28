@@ -1,0 +1,13 @@
+.git
+config.yaml
+config.windows.yaml
+.windows
+state
+captures
+*.exe
+*.test
+*.out
+tmp
+dist
+.cache
+artifacts

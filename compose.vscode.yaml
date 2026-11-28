@@ -1,0 +1,9 @@
+# Docker Desktop UI launch. This does not establish a LAN AirPlay network path.
+services:
+  bridge:
+    network_mode: bridge
+    command: [web, --state-dir, /var/lib/bridge, --listen, "0.0.0.0:18080"]
+    environment:
+      BRIDGE_UI_LISTEN: "0.0.0.0:18080"
+    ports:
+      - "127.0.0.1:18080:18080"

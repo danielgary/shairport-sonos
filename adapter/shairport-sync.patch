@@ -1,0 +1,99 @@
+diff --git a/Makefile.am b/Makefile.am
+--- a/Makefile.am
++++ b/Makefile.am
+@@ -116,6 +116,8 @@ if USE_STDOUT
+ shairport_sync_SOURCES += audio_stdout.c
+ endif
+ 
++shairport_sync_SOURCES += audio_bridge.c
++
+ if USE_PIPE
+ shairport_sync_SOURCES += audio_pipe.c
+ endif
+diff --git a/audio.c b/audio.c
+--- a/audio.c
++++ b/audio.c
+@@ -59,8 +59,10 @@ extern audio_output audio_pipe;
+ #ifdef CONFIG_STDOUT
+ extern audio_output audio_stdout;
+ #endif
++extern audio_output audio_bridge;
+ 
+ static audio_output *outputs[] = {
++    &audio_bridge,
+ #ifdef CONFIG_COREAUDIO
+     &audio_coreaudio,
+ #endif
+diff --git a/rtp.c b/rtp.c
+--- a/rtp.c
++++ b/rtp.c
+@@ -459,4 +459,11 @@
+                 if (la != conn->latency) {
+                   conn->latency = la;
++                  /* Numeric timing only; never log source identifiers or headers. */
++                  if ((strcmp(config.output->name, "bridge") == 0) && (conn->input_rate > 0))
++                    inform("bridge receiver: classic timing updated. effective_latency_ms=%.3f "
++                           "offset_ms=%.3f backend_lead_ms=%.3f",
++                           1000.0 * conn->latency / conn->input_rate,
++                           1000.0 * config.audio_backend_latency_offset,
++                           1000.0 * config.audio_backend_buffer_desired_length);
+                   debug(2,
+                         "New latency: %" PRIu32 ", sync latency: %" PRIu32
+diff --git a/rtsp.c b/rtsp.c
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -983,3 +983,5 @@
+ void handle_record(rtsp_conn_info *conn, rtsp_message *req, rtsp_message *resp) {
++  inform("bridge receiver: RTSP RECORD received. unix_ms=%" PRIu64,
++         get_realtime_in_ns() / 1000000);
+   debug(4, "Connection %d: RECORD", conn->connection_number);
+   if ((conn != NULL) && (principal_conn == conn)) {
+@@ -2375,6 +2375,8 @@
+ void handle_flush(rtsp_conn_info *conn, rtsp_message *req, rtsp_message *resp) {
++  inform("bridge receiver: RTSP FLUSH received. unix_ms=%" PRIu64,
++         get_realtime_in_ns() / 1000000);
+   debug_log_rtsp_message(2, "FLUSH request", req);
+   debug(3, "Connection %d: FLUSH", conn->connection_number);
+   char *p = NULL;
+   uint32_t rtptime = 0;
+   char *hdr = msg_get_header(req, "RTP-Info");
+@@ -4179,5 +4179,8 @@ void rtsp_conversation_thread_cleanup_function(void *arg) {
+ #endif
+     debug(3, "Connection %d: Closed.", conn->connection_number);
++    /* Fixed lifecycle messages deliberately exclude addresses, headers, keys,
++     * request bodies and source identifiers. Do not enable upstream verbosity. */
++    inform("bridge receiver: RTSP connection closed.");
+     conn->running = 0; // for the garbage collector
+     pthread_setcancelstate(oldState, NULL);
+   }
+@@ -4222,5 +4225,6 @@ static void *rtsp_conversation_thread_func(void *pconn) {
+   // nothing before this is cancellable
+   pthread_cleanup_push(rtsp_conversation_thread_cleanup_function, (void *)conn);
++  inform("bridge receiver: RTSP connection accepted.");
+ 
+   rtp_initialise(conn);
+   char *hdr = NULL;
+diff --git a/player.c b/player.c
+--- a/player.c
++++ b/player.c
+@@ -2671,6 +2671,12 @@ static abuf_t *buffer_get_frame(rtsp_conn_info *conn, int resync_requested) {
+                       (lead_time * RATE_FROM_ENCODED_FORMAT(config.current_output_configuration)) /
+                       1000000000;
+                   // debug(1,"%d frames needed.",frame_gap);
++                  /* BRIDGE_PRIMING_TEST_BEGIN */
++                  /* A network renderer has no hardware queue to prime. This burst
++                   * would add artificial silence and overflow bounded IPC. Keep
++                   * source PCM, loss concealment and source scheduling unchanged. */
++                  if (strcmp(config.output->name, "bridge") == 0)
++                    frame_gap = 0;
+                   while (frame_gap > 0) {
+                     int64_t fs = RATE_FROM_ENCODED_FORMAT(config.current_output_configuration) / 10;
+ 
+@@ -2696,6 +2702,7 @@ static abuf_t *buffer_get_frame(rtsp_conn_info *conn, int resync_requested) {
+                     frame_gap -= fs;
+                   }
+                   conn->ab_buffering = 0;
++                  /* BRIDGE_PRIMING_TEST_END */
+                 }
+               }
+ #ifdef CONFIG_METADATA

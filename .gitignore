@@ -1,0 +1,10 @@
+/config.yaml
+/config.windows.yaml
+/.windows/
+/.cache/
+/state/
+/captures/
+/artifacts/
+/dist/
+*.exe
+*.test

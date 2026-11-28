@@ -1,0 +1,25 @@
+services:
+  bridge:
+    build: .
+    image: shairport-sync-sonos:local
+    command: [run, --config, /etc/bridge/config.yaml]
+    network_mode: host
+    restart: unless-stopped
+    stop_grace_period: 20s
+    cap_drop: [ALL]
+    group_add: [avahi]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./config.yaml:/etc/bridge/config.yaml:ro
+      - bridge-state:/var/lib/bridge
+    tmpfs:
+      - /run/bridge:mode=0755
+      - /tmp:mode=1777
+    healthcheck:
+      test: [CMD, /usr/local/bin/bridge, status, --config, /etc/bridge/config.yaml]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+volumes:
+  bridge-state:

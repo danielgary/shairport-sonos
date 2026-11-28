@@ -1,0 +1,65 @@
+name: verify
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+        with:
+          version: v0.26.1
+          driver-opts: image=moby/buildkit:v0.23.2@sha256:ddd1ca44b21eda906e81ab14a3d467fa6c39cd73b9a39df1196210edcb8db59e
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.14.0
+      - name: Release metadata and installation assets
+        run: node --test scripts/release.test.cjs
+      - name: Format and vet with pinned Go
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src golang:1.27.4-trixie@sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d sh -c 'test -z "$(gofmt -l cmd internal)" && go vet ./...'
+      - name: Receiver harness, Go race tests, real codec and simulator
+        run: docker buildx build --load --target test --tag shairport-sync-sonos:test .
+      - name: Runtime image and Compose
+        run: |
+          docker buildx build --load --tag shairport-sync-sonos:local .
+          docker compose config --quiet
+          docker compose -f compose.web.yaml config --quiet
+          BRIDGE_IMAGE=ghcr.io/danielgary/shairport-sonos:v0.1.0 docker compose -f compose.release.yaml config --quiet
+      - name: Web setup persistence and graceful shutdown
+        run: |
+          docker buildx build --load --target web-test --tag shairport-sync-sonos:web-test .
+          docker run --rm --cap-drop ALL --group-add avahi \
+            --security-opt no-new-privileges:true --tmpfs /run/bridge --tmpfs /tmp \
+            shairport-sync-sonos:web-test
+          docker run --rm --cap-drop ALL --group-add avahi \
+            --security-opt no-new-privileges:true --tmpfs /run/bridge --tmpfs /tmp \
+            -v "$PWD/deploy/web-smoke.sh:/web-smoke.sh:ro" --entrypoint sh \
+            shairport-sync-sonos:local /web-smoke.sh
+      - name: Supervision and identity across container recreation
+        run: |
+          docker network create --internal bridge-supervisor-test
+          docker volume create bridge-supervisor-test-state
+          trap 'docker volume rm bridge-supervisor-test-state; docker network rm bridge-supervisor-test' EXIT
+          for pass in 1 2; do
+            docker run --rm --network bridge-supervisor-test --cap-drop ALL --group-add avahi \
+              --security-opt no-new-privileges:true --tmpfs /run/bridge --tmpfs /tmp \
+              -e SMOKE_STATE_DIR=/var/lib/bridge -v bridge-supervisor-test-state:/var/lib/bridge \
+              -v "$PWD/deploy/smoke.sh:/smoke.sh:ro" --entrypoint sh shairport-sync-sonos:local /smoke.sh
+          done
+      - name: Windows launcher Linux lifecycle invariants
+        run: |
+          docker run --rm --tmpfs /run -v "$PWD:/workspace:ro" --entrypoint sh \
+            shairport-sync-sonos:local /workspace/scripts/windows-lifecycle-test.sh

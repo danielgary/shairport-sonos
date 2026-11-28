@@ -1,0 +1,27 @@
+# The release workflow replaces this image variable with its immutable digest.
+name: shairport-sonos
+services:
+  bridge:
+    image: ${BRIDGE_IMAGE:?Set BRIDGE_IMAGE to a published shairport-sonos version or digest}
+    command: [web, --state-dir, /var/lib/bridge, --listen, "${BRIDGE_UI_LISTEN:-127.0.0.1:8080}"]
+    environment:
+      BRIDGE_UI_LISTEN: "${BRIDGE_UI_LISTEN:-127.0.0.1:8080}"
+    network_mode: host
+    restart: unless-stopped
+    stop_grace_period: 60s
+    cap_drop: [ALL]
+    group_add: [avahi]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - bridge-web-state:/var/lib/bridge
+    tmpfs:
+      - /run/bridge:mode=0755
+      - /tmp:mode=1777
+    healthcheck:
+      test: [CMD, /usr/local/bin/bridge, web-status]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+volumes:
+  bridge-web-state:

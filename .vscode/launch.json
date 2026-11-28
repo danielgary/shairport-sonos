@@ -1,0 +1,50 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Windows: Sonos web UI (LAN)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/windows-launch.mjs",
+      "args": ["--web"],
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "outputCapture": "std",
+      "skipFiles": ["<node_internals>/**"],
+      "postDebugTask": "bridge: stop Windows runtime",
+      "serverReadyAction": {
+        "pattern": "Windows web UI: (https?://\\S+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Docker: Sonos web UI (Desktop preview)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/docker-launch.mjs",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "outputCapture": "std",
+      "env": { "BRIDGE_UI_LISTEN": "127.0.0.1:18080" },
+      "skipFiles": ["<node_internals>/**"],
+      "preLaunchTask": "bridge: start Docker web UI",
+      "postDebugTask": "bridge: stop Docker web UI",
+      "serverReadyAction": {
+        "pattern": "Bridge web UI: (https?://\\S+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Windows: AirPlay to Sonos",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/windows-launch.mjs",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"],
+      "postDebugTask": "bridge: stop Windows runtime"
+    }
+  ]
+}
