@@ -55,7 +55,7 @@ COPY --from=go-build /out/bridge.exe /bridge.exe
 FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS runtime
 COPY deploy/debian.sources /etc/apt/sources.list.d/debian.sources
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg=7:7.1.5-0+deb13u1 flac=1.5.0+ds-2 avahi-daemon=0.8-16 dbus=1.16.2-2 \
+    ffmpeg=7:7.1.5-0+deb13u1 flac=1.5.0+ds-2 avahi-daemon=0.8-16 avahi-utils=0.8-16 dbus=1.16.2-2 \
     libpopt0 libconfig11 libssl3t64 libavahi-client3 libsoxr0=0.1.3-4+b2 \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /run/bridge /run/dbus /var/lib/bridge /etc/bridge \

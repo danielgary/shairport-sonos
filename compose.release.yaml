@@ -6,6 +6,7 @@ services:
     command: [web, --state-dir, /var/lib/bridge, --listen, "${BRIDGE_UI_LISTEN:-127.0.0.1:8080}"]
     environment:
       BRIDGE_UI_LISTEN: "${BRIDGE_UI_LISTEN:-127.0.0.1:8080}"
+      BRIDGE_MDNS_ALLOW_OTHER_STACKS: "${BRIDGE_MDNS_ALLOW_OTHER_STACKS:-false}"
     network_mode: host
     restart: unless-stopped
     stop_grace_period: 60s

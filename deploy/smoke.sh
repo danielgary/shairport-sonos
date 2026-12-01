@@ -63,6 +63,19 @@ identity=$(cat "$state_dir/identity.json")
 if [ -n "$previous_identity" ]; then test "$previous_identity" = "$identity"; fi
 DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/bridge/dbus.sock dbus-send --system --print-reply \
   --dest=org.freedesktop.Avahi / org.freedesktop.Avahi.Server.GetState | grep 'int32 2'
+if [ -n "${MDNS_TEST_OBSERVER_BUS:-}" ]; then
+  # This bus belongs to the independent test peer, not the bridge's daemon.
+  # Its resolver must obtain the service and forward address over multicast.
+  attempt=0
+  while :; do
+    DBUS_SYSTEM_BUS_ADDRESS=$MDNS_TEST_OBSERVER_BUS timeout 5 avahi-browse -rtpk _raop._tcp > "$test_dir/browse.txt" || true
+    if awk -F ';' -v ip="$lan_address" '$1=="=" && $2=="eth0" && $3=="IPv4" && $5=="_raop._tcp" && $7 ~ /^shairport-/ && $8==ip && $9==5000 {found=1} END {exit !found}' "$test_dir/browse.txt"; then break; fi
+    attempt=$((attempt+1))
+    if [ "$attempt" -ge 5 ]; then cat "$test_dir/browse.txt"; exit 1; fi
+  done
+  DBUS_SYSTEM_BUS_ADDRESS=$MDNS_TEST_OBSERVER_BUS timeout 5 avahi-resolve-address "$lan_address" | grep -F 'synthetic-mdns-peer.local'
+  echo 'PASS: independent responder resolves the AirPlay service to the intended IPv4/port; original reverse hostname remains intact.'
+fi
 kill -TERM "$bridge_pid"
 wait "$bridge_pid"
 bridge_pid=
@@ -75,4 +88,4 @@ kill -KILL "$receiver_pid"
 if wait "$bridge_pid"; then echo 'required child failure incorrectly reported success' >&2; exit 1; fi
 bridge_pid=
 assert_reaped
-echo 'PASS: private D-Bus, Avahi and patched Shairport ready with no capabilities; SIGTERM reaps children; identity persists across process restart; receiver failure exits service. Source discovery and audible playback remain unverified.'
+echo 'PASS: private D-Bus, Avahi and patched Shairport ready with no capabilities; SIGTERM reaps children; identity persists across process restart; required child failure exits service. Source discovery and audible playback remain unverified.'

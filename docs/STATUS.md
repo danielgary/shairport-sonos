@@ -1,6 +1,23 @@
 # Status
 
-Updated 2026-11-28. On November 24, the owner reported that the single-room iPhone/Apple Music
+Updated 2026-12-01. Shared-host Docker diagnosis found an empty configuration
+volume, followed by an Avahi UDP 5353 conflict when rooms were saved. Existing
+listeners included Homebridge and two Avahi processes. The empty volume's cause
+is unknown. Added explicit `BRIDGE_MDNS_ALLOW_OTHER_STACKS=true` opt-in; default
+remains exclusive. Coexistence also disables automatic Avahi address publication,
+using the pinned Shairport's existing per-port forward records. Port sharing
+alone failed with repeated reverse-record collisions in the first regression.
+The completed correction passed isolated AMD64 multicast resolution from another
+Avahi daemon, preserved its reverse hostname, and passed receiver/web lifecycle,
+identity, crash recovery and shutdown checks. Go vet/race tests and Compose checks
+passed. CI now includes the shared-host regression. Version v0.1.2 is prepared
+for the existing GitHub release workflow; publication and installation on the
+owner's server are pending. Next task: finish release validation, install there,
+confirm source discovery and audio, verify saved rooms
+across recreation, then repeat the idle/endurance test. Hardware recovery remains
+unverified. See [troubleshooting](TROUBLESHOOTING.md#shared-host-mdns-conflicts).
+
+On November 24, the owner reported that the single-room iPhone/Apple Music
 setup "works perfectly" after the reconnect correction. This is qualitative
 single-room evidence, not measured acoustic timing, 30-minute acceptance or a
 four-hour endurance result. Earlier failed attempts remain in HARDWARE-TESTS.md.

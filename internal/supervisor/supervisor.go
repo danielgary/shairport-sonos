@@ -143,12 +143,13 @@ func (g *Group) Start(ctx context.Context, c config.Config, id Identity) error {
 // StartDiscovery owns one private D-Bus and Avahi pair. Endpoint processes using
 // SharedDiscovery must not start or stop this group themselves.
 func (g *Group) StartDiscovery(ctx context.Context, c config.Config, id Identity) error {
+	avahi, err := discoveryConfiguration(c, id)
+	if err != nil {
+		return err
+	}
 	if e := os.MkdirAll(discoveryDirectory, 0755); e != nil {
 		return e
 	}
-	// use-ipv6=no only disables IPv6 sockets. Avahi otherwise still publishes
-	// AAAA records over IPv4, which can send sources to an unbound IPv6 listener.
-	avahi := fmt.Sprintf("[server]\nhost-name=airplay-%s\nuse-ipv4=yes\nuse-ipv6=no\nallow-interfaces=%s\ndisallow-other-stacks=yes\n[wide-area]\nenable-wide-area=no\n[publish]\npublish-addresses=yes\npublish-aaaa-on-ipv4=no\npublish-workstation=no\n", id.ID, c.Network.Interface)
 	if e := os.WriteFile(filepath.Join(discoveryDirectory, "avahi-daemon.conf"), []byte(avahi), 0600); e != nil {
 		return e
 	}
@@ -173,13 +174,33 @@ func (g *Group) StartDiscovery(ctx context.Context, c config.Config, id Identity
 		}
 		select {
 		case e := <-g.Errors:
-			return e
+			return fmt.Errorf("discovery startup failed: %w; check UDP 5353 listeners (ss -ulpn 'sport = :5353'); shared hosts can explicitly enable BRIDGE_MDNS_ALLOW_OTHER_STACKS=true", e)
 		case <-deadline.Done():
 			return errors.New("Avahi not ready; check interface, UDP 5353 and existing host mDNS responder")
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
 	return nil
+}
+
+func discoveryConfiguration(c config.Config, id Identity) (string, error) {
+	allow := os.Getenv("BRIDGE_MDNS_ALLOW_OTHER_STACKS")
+	if allow != "" && allow != "false" && allow != "true" {
+		return "", errors.New("BRIDGE_MDNS_ALLOW_OTHER_STACKS must be true or false")
+	}
+	exclusive := "yes"
+	publishAddresses := "yes"
+	if allow == "true" {
+		exclusive = "no"
+		// The pinned Shairport publishes its configured address and per-port
+		// hostname with AVAHI_PUBLISH_NO_REVERSE. Disable Avahi's automatic
+		// records so it cannot compete for the existing host's reverse PTR.
+		publishAddresses = "no"
+		slog.Warn("mDNS coexistence enabled; verify source discovery on this host", "component", "supervisor", "interface", c.Network.Interface)
+	}
+	// use-ipv6=no only disables IPv6 sockets. Avahi otherwise still publishes
+	// AAAA records over IPv4, which can send sources to an unbound IPv6 listener.
+	return fmt.Sprintf("[server]\nhost-name=airplay-%s\nuse-ipv4=yes\nuse-ipv6=no\nallow-interfaces=%s\ndisallow-other-stacks=%s\n[wide-area]\nenable-wide-area=no\n[publish]\npublish-addresses=%s\npublish-aaaa-on-ipv4=no\npublish-workstation=no\n", id.ID, c.Network.Interface, exclusive, publishAddresses), nil
 }
 
 func writeReceiverConfiguration(c config.Config, id Identity) (string, error) {

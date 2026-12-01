@@ -62,6 +62,7 @@ function writeAssets(image, digest, version, directory = 'dist') {
     'For a remote host: ssh -L 8080:127.0.0.1:8080 user@docker-host\n' +
     'Logs: docker compose logs --tail=100 bridge\nStop: docker compose down\n' +
     'Keep the named state volume; do not use down -v if you want to keep receiver identities.\n' +
+    'Shared mDNS hosts: set BRIDGE_MDNS_ALLOW_OTHER_STACKS=true in .env before starting; see docs/TROUBLESHOOTING.md for coexistence limits.\n' +
     'Docker Desktop needs a separately validated LAN networking path. See the repository Windows instructions.\n' +
     'The web UI has no login. BRIDGE_UI_LISTEN can change its default loopback listener.\n');
   const files = ['compose.yaml', 'INSTALL.txt'];
@@ -76,6 +77,7 @@ async function publishRelease({ github, context, core }, env = process.env) {
     `Immutable image: \`${m.image}@${env.IMAGE_DIGEST}\`\n\n` +
     'Download compose.yaml, INSTALL.txt and SHA256SUMS below. Run `docker compose up -d` on a native Linux Docker host. ' +
     'The web setup is at http://127.0.0.1:8080. AMD64 and ARM64 images passed automated checks; see docs/HARDWARE-TESTS.md for hardware qualification.\n\n' +
+    'For hosts already running Homebridge or another mDNS responder, set `BRIDGE_MDNS_ALLOW_OTHER_STACKS=true` in `.env`. See [coexistence setup and limits](https://github.com/' + env.GITHUB_REPOSITORY + '/blob/' + m.tag + '/docs/TROUBLESHOOTING.md#shared-host-mdns-conflicts).\n\n' +
     'First publication: the maintainer must set the GHCR package visibility to Public before anonymous pulls work.\n';
   let release;
   try {

@@ -14,11 +14,21 @@ architecture actually built and exercised is qualified by the status document.
 | FFmpeg and libav* | Debian `7:7.1.5-0+deb13u1` |
 | Reference FLAC CLI / libFLAC | Debian `1.5.0+ds-2`, CLI 1.5.0 |
 | Avahi daemon | Debian `0.8-16` |
+| Avahi utilities (coexistence builds) | Debian `avahi-utils=0.8-16`, same snapshot |
 | D-Bus | Debian `1.16.2-2` |
 | Tini | Debian `0.19.0-3+b8` |
 | libsoxr | Debian `0.1.3-4+b2` |
 | YAML | `gopkg.in/yaml.v3 v3.0.1`, checksums in go.sum |
 | NQPTP | Not included; AirPlay 2 is rejected explicitly |
+
+The mDNS coexistence fix adds `avahi-utils=0.8-16` from the same dated Debian
+archive for discovery diagnostics and isolated multicast tests. It adds no
+long-running process. The pinned Shairport's `mdns/mdns_avahi.c` already registers
+the configured address under a per-port hostname with `AVAHI_PUBLISH_NO_REVERSE`.
+Coexistence disables Avahi's automatic address publication to avoid competing
+reverse records for one IP, while Shairport retains its forward service address.
+This was verified directly in the pinned receiver build source and by resolving
+the advertised service from a separate Avahi daemon. No dependency versions changed.
 
 CI/release pins verified from upstream tag refs and the container registry on
 2026-11-28:

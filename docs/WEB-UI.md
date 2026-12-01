@@ -78,6 +78,10 @@ Use Docker Engine and Compose on the source/speaker LAN, with a reachable IPv4
 interface and no conflicting responder on UDP 5353. Stop any single-room instance
 before enabling its replacement to avoid duplicate identities and port conflicts.
 
+Hosts already running Homebridge or another mDNS responder can evaluate the
+explicit [mDNS coexistence option](TROUBLESHOOTING.md#shared-host-mdns-conflicts)
+in builds containing that fix. It is not available in the original v0.1.1 image.
+
 ```sh
 docker compose -f compose.web.yaml build
 docker compose -f compose.web.yaml up -d

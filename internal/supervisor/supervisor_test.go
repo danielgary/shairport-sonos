@@ -15,6 +15,35 @@ import (
 	"github.com/danielgary/shairport-sonos/internal/config"
 )
 
+func TestDiscoveryCoexistenceRequiresExplicitOptIn(t *testing.T) {
+	c := config.Defaults()
+	c.Network.Interface = "eth0"
+	for _, value := range []string{"", "false", "true", "tru", "1"} {
+		t.Run("value="+value, func(t *testing.T) {
+			t.Setenv("BRIDGE_MDNS_ALLOW_OTHER_STACKS", value)
+			got, err := discoveryConfiguration(c, Identity{ID: "02aabbccddee"})
+			if value == "tru" || value == "1" {
+				if err == nil {
+					t.Fatal("invalid coexistence option accepted")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			exclusive := "yes"
+			if value == "true" {
+				exclusive = "no"
+			}
+			for _, expected := range []string{"disallow-other-stacks=" + exclusive + "\n", "publish-addresses=" + exclusive + "\n", "allow-interfaces=eth0\n", "use-ipv6=no\n", "publish-aaaa-on-ipv4=no\n"} {
+				if !strings.Contains(got, expected) {
+					t.Fatalf("missing %q in %s", expected, got)
+				}
+			}
+		})
+	}
+}
+
 func TestReceiverConfigurationsAreIsolatedAndKeepLegacyDefaults(t *testing.T) {
 	directory := t.TempDir()
 	var paths []string

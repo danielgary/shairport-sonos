@@ -357,6 +357,9 @@ func doctor(ctx context.Context, c config.Config) error {
 		v, e := supervisor.Version(ctx, x.name, x.args...)
 		add(x.name, e, strings.Split(v, "\n")[0])
 	}
+	if os.Getenv("BRIDGE_MDNS_ALLOW_OTHER_STACKS") == "true" {
+		add("mDNS coexistence setting", nil, "enabled; exclusive UDP 5353 probe skipped; shared binding and source discovery require runtime validation")
+	}
 	for _, a := range []string{c.AudioAddress(), c.Network.Management, net.JoinHostPort(c.Network.LANAddress, fmt.Sprint(c.Receiver.Port))} {
 		l, e := net.Listen("tcp", a)
 		if e == nil {
@@ -365,6 +368,9 @@ func doctor(ctx context.Context, c config.Config) error {
 		add("bind TCP "+a, e, "available (run doctor while bridge stopped)")
 	}
 	for _, port := range []int{5353, 6001, 6002, 6003} {
+		if port == 5353 && os.Getenv("BRIDGE_MDNS_ALLOW_OTHER_STACKS") == "true" {
+			continue
+		}
 		l, e := net.ListenPacket("udp4", fmt.Sprintf("0.0.0.0:%d", port))
 		if e == nil {
 			l.Close()

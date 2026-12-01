@@ -48,6 +48,8 @@ jobs:
             --security-opt no-new-privileges:true --tmpfs /run/bridge --tmpfs /tmp \
             -v "$PWD/deploy/web-smoke.sh:/web-smoke.sh:ro" --entrypoint sh \
             shairport-sync-sonos:local /web-smoke.sh
+      - name: Shared-host mDNS conflict and opt-in coexistence
+        run: sh scripts/mdns-coexist-test.sh shairport-sync-sonos:local shairport-sync-sonos:web-test
       - name: Supervision and identity across container recreation
         run: |
           docker network create --internal bridge-supervisor-test

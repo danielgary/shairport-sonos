@@ -196,6 +196,8 @@ and endurance remain pending. This launches the service; it does not attach Go b
 Use a native Linux Docker Engine host on the same reachable LAN as the source
 and speaker, with Docker Compose, an available IPv4 interface, and no conflicting
 mDNS responder on UDP 5353. The container runs private Avahi and D-Bus instances.
+For a host already running Homebridge or another responder, builds from v0.1.2
+include an explicit [mDNS coexistence option](docs/TROUBLESHOOTING.md#shared-host-mdns-conflicts).
 Docker Desktop host networking needs separate validation; this project's Docker
 Desktop build tests do not establish LAN multicast compatibility.
 

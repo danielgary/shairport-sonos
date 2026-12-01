@@ -1,5 +1,26 @@
 # Hardware qualification record
 
+## Linux Docker discovery failure, 2026-12-01
+
+The owner reported that AirPlay destinations disappeared after leaving a Docker
+deployment running for two days. This is not evidence of two days of continuous
+audio. The manually restarted v0.1.1 container reported manager liveness, but
+`/api/status` showed `configured:false` and no endpoints. Its named state volume
+was mounted and empty. Whether configuration had previously been saved to this
+deployment remains unknown; no state-loss mechanism has been established.
+
+After configuring rooms, Avahi 0.8 failed with `No suitable network protocol
+available`. Owner-provided `sudo ss -ulpn 'sport = :5353'` output showed IPv4
+listeners from Homebridge, Node, Edge and two Avahi processes. The bridge's
+exclusive bind conflicts with those listeners. CPU architecture was reported as
+x86_64. Exact host OS/kernel, source and selected speaker versions are pending.
+Raw output, process identifiers and personal device identifiers are not retained.
+
+The coexistence correction is an explicit deployment option. Installation on the
+owner's host, source-device visibility, playback, persistence across recreation
+and endurance are pending. Do not mark the original disappearance resolved from
+an off-device startup test.
+
 ## Windows web discovery, 2026-11-28
 
 Read-only comparison: native Windows SSDP found seven devices. Docker Desktop's

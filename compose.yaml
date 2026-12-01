@@ -3,6 +3,8 @@ services:
     build: .
     image: shairport-sync-sonos:local
     command: [run, --config, /etc/bridge/config.yaml]
+    environment:
+      BRIDGE_MDNS_ALLOW_OTHER_STACKS: "${BRIDGE_MDNS_ALLOW_OTHER_STACKS:-false}"
     network_mode: host
     restart: unless-stopped
     stop_grace_period: 20s

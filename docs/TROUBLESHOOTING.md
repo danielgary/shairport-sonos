@@ -1,5 +1,60 @@
 # Troubleshooting
 
+## Shared-host mDNS conflicts
+
+If saving web setup reports `required child avahi-daemon exited: exit status 255`
+and logs contain `No suitable network protocol available`, inspect the Docker
+host's UDP 5353 listeners:
+
+```sh
+sudo ss -ulpn 'sport = :5353'
+```
+
+The default private Avahi configuration requires exclusive access to IPv4 UDP
+5353. Existing Avahi, Homebridge, Matter or browser responders can prevent this
+bind. Installing nss-mdns does not resolve that conflict. Do not disable unrelated
+services just to clear the port.
+
+Builds containing the coexistence fix accept the explicit environment setting
+`BRIDGE_MDNS_ALLOW_OTHER_STACKS=true`. The original v0.1.1 image does not implement
+this setting. With the updated Compose files and image, put the following in the
+deployment's `.env`, then recreate the bridge with `docker compose up -d`:
+
+```dotenv
+BRIDGE_MDNS_ALLOW_OTHER_STACKS=true
+```
+
+This selects Avahi's existing `disallow-other-stacks=no` behavior and disables
+automatic address publication. The pinned Shairport already publishes a per-port
+hostname and the configured IPv4 address using `AVAHI_PUBLISH_NO_REVERSE`. Those
+forward records allow service resolution without competing for the host's unique
+reverse record. No additional long-running process is needed.
+It keeps the private D-Bus, IPv4-only advertising and selected interface. It does not mount
+the host bus, stop another responder, change firewall rules or enable a reflector.
+Only `true` and `false` are accepted; unset defaults to exclusive access. Avahi
+still warns that multiple mDNS stacks can make discovery unreliable. Sharing
+requires the existing listeners to permit socket reuse. Qualify discovery from
+the actual source across idle periods and restarts; successful startup alone
+does not prove reliable discovery. A dedicated LAN IP/network namespace remains
+an alternative if this host's responders cannot coexist.
+
+The isolated regression uses a real second Avahi process in a separate container
+sharing only the network namespace. It reproduces the strict-mode failure,
+then tests opt-in startup, independent multicast resolution to the expected IPv4
+and port, preservation of the peer's reverse hostname, persisted identities, two receiver listeners, endpoint
+crash recovery and graceful shutdown while the other responder remains running:
+
+```sh
+docker build --target final -t shairport-sonos:mdns-coexist-20261201 .
+docker build --target web-test -t shairport-sonos:mdns-coexist-test .
+sh scripts/mdns-coexist-test.sh
+```
+
+References: [Avahi 0.8 socket bind](https://github.com/avahi/avahi/blob/v0.8/avahi-core/socket.c#L316-L325)
+and [socket setup error](https://github.com/avahi/avahi/blob/v0.8/avahi-core/server.c#L1266-L1272).
+
+## General diagnostics
+
 Run `docker compose logs --tail=100 bridge` and
 `docker compose exec bridge bridge status --config /etc/bridge/config.yaml` first.
 Run doctor with the service stopped so bind checks measure availability:
