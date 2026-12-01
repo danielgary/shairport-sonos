@@ -10,10 +10,11 @@ alone failed with repeated reverse-record collisions in the first regression.
 The completed correction passed isolated AMD64 multicast resolution from another
 Avahi daemon, preserved its reverse hostname, and passed receiver/web lifecycle,
 identity, crash recovery and shutdown checks. Go vet/race tests and Compose checks
-passed. CI now includes the shared-host regression. Version v0.1.2 is prepared
-for the existing GitHub release workflow; publication and installation on the
-owner's server are pending. Next task: finish release validation, install there,
-confirm source discovery and audio, verify saved rooms
+passed. CI now includes the shared-host regression. The [v0.1.2 release workflow](https://github.com/danielgary/shairport-sonos/actions/runs/46773542349)
+passed native AMD64/ARM64 verification and published both images and installation
+assets. Public asset checksums, anonymous registry manifest access, both platform
+entries and the Compose image digest were verified. Installation on the owner's
+server is pending. Next task: install there, confirm source discovery and audio, verify saved rooms
 across recreation, then repeat the idle/endurance test. Hardware recovery remains
 unverified. See [troubleshooting](TROUBLESHOOTING.md#shared-host-mdns-conflicts).
 

@@ -21,6 +21,18 @@ owner's host, source-device visibility, playback, persistence across recreation
 and endurance are pending. Do not mark the original disappearance resolved from
 an off-device startup test.
 
+Off-device evidence: `scripts/mdns-coexist-test.sh` reproduced the exact startup
+error with an existing Avahi listener. Port sharing alone then caused repeated
+reverse-record collisions. The final correction also disables automatic address
+publication; the pinned Shairport provides forward records for its configured
+address and port. A separate Avahi daemon resolved the AirPlay service over
+multicast to the correct IPv4 and port while retaining its own reverse hostname.
+Receiver readiness, identity persistence, two-endpoint lifecycle, crash recovery
+and shutdown passed locally on AMD64 and in CI on native AMD64 and ARM64.
+The v0.1.2 release workflow completed successfully; its public assets and manifest
+digest were checked. This does not establish source-device or audible playback
+success on the owner's host.
+
 ## Windows web discovery, 2026-11-28
 
 Read-only comparison: native Windows SSDP found seven devices. Docker Desktop's

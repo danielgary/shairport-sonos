@@ -97,6 +97,14 @@ runs the Linux runtime in mirrored WSL. See the
 
 ## Validation status
 
+On 2026-12-01, [v0.1.2](https://github.com/danielgary/shairport-sonos/releases/tag/v0.1.2)
+passed the existing native AMD64/ARM64 pipeline including the new shared-host
+mDNS regression, then published images and digest-pinned installation assets.
+Public asset checksums and anonymous registry manifest access were verified;
+the Compose digest matched the manifest containing exactly AMD64 and ARM64.
+Shared hosts must explicitly set `BRIDGE_MDNS_ALLOW_OTHER_STACKS=true` in `.env`.
+Owner-host installation and AirPlay hardware verification remain pending.
+
 On 2026-11-28, the workflow published
 [v0.1.1](https://github.com/danielgary/shairport-sonos/releases/tag/v0.1.1) to
 the public repository and GHCR after native AMD64 and ARM64 verification and
